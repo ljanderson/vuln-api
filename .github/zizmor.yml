@@ -1,0 +1,9 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # First-party templates track the moving major tag so security fixes
+        # land without a PR in every consumer. Breaking changes bump the major.
+        "ljanderson/ci-templates/*": ref-pin
+        # Everything third-party must be pinned to a full commit SHA.
+        "*": hash-pin

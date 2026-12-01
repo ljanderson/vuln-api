@@ -1,0 +1,12 @@
+# Only GitHub Actions are kept current automatically. Python and base-image
+# updates are deliberately left to the fix PRs so the evidence trail stays intact.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week before proposing a new release, so a compromised or
+    # yanked version is usually caught before it reaches this repo.
+    cooldown:
+      default-days: 7
