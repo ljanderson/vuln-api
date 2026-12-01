@@ -1,0 +1,7 @@
+fastapi==0.110.0
+uvicorn==0.27.1
+
+# PLANTED FINDING (dependencies / Trivy): old versions with known HIGH CVEs.
+# The fix PR should bump these to current releases.
+requests==2.19.1
+urllib3==1.23

@@ -1,0 +1,77 @@
+# Security-gated pipeline built from the shared ci-templates repo.
+# Gitleaks runs first; every other stage waits on it so a leaked secret stops the run.
+# Replace ljanderson with the account that owns ci-templates.
+name: pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    uses: ljanderson/ci-templates/.github/workflows/secrets-scan.yml@v1
+    permissions:
+      contents: read
+
+  workflow-lint:
+    uses: ljanderson/ci-templates/.github/workflows/workflow-lint.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+
+  sast:
+    needs: secrets
+    uses: ljanderson/ci-templates/.github/workflows/sast.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      configs: p/python p/security-audit
+      path: app
+
+  container:
+    needs: secrets
+    uses: ljanderson/ci-templates/.github/workflows/container-scan.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+
+  iac:
+    needs: secrets
+    uses: ljanderson/ci-templates/.github/workflows/iac-scan.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      working-directory: terraform
+
+  # Project-specific stage (not templated): run the test suite inside the
+  # application's own image so tests see exactly what ships.
+  test:
+    name: test
+    needs: secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t vuln-api:test .
+
+      - name: Run tests in container
+        run: |
+          docker run --rm \
+            -v "$PWD/tests:/app/tests:ro" \
+            -v "$PWD/requirements-dev.txt:/app/requirements-dev.txt:ro" \
+            vuln-api:test \
+            sh -c "pip install --no-cache-dir -q -r requirements-dev.txt && python -m pytest -v tests"
